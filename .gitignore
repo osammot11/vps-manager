@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+.env
+.env*.local
+dev.db
+dev.db-journal
+prisma/*.db
+prisma/*.db-journal
+prisma/*.sqlite
+prisma/*.sqlite-journal
+coverage
+.DS_Store

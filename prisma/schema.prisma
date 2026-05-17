@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model MetricSnapshot {
+  id             Int      @id @default(autoincrement())
+  timestamp      DateTime
+  hostname       String
+  cpuUsage       Float
+  load1          Float
+  load5          Float
+  load15         Float
+  memoryUsed     BigInt
+  memoryTotal    BigInt
+  swapUsed       BigInt
+  swapTotal      BigInt
+  diskUsed       BigInt
+  diskTotal      BigInt
+  networkRxBytes BigInt
+  networkTxBytes BigInt
+  uptimeSeconds  Int
+  topProcesses   Json
+
+  @@index([timestamp])
+  @@index([hostname, timestamp])
+}
