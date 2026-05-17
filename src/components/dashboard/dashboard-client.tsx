@@ -30,6 +30,7 @@ import { THRESHOLDS } from "@/lib/metrics";
 
 const ranges = ["1h", "6h", "24h", "7d"] as const;
 type Range = (typeof ranges)[number];
+type ProcessSort = "cpu" | "memory";
 
 type HistoryPoint = {
   time: string;
@@ -116,6 +117,7 @@ export function DashboardClient() {
   const [latest, setLatest] = useState<MetricDto | null>(null);
   const [history, setHistory] = useState<MetricDto[]>([]);
   const [range, setRange] = useState<Range>("1h");
+  const [processSort, setProcessSort] = useState<ProcessSort>("cpu");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -163,6 +165,13 @@ export function DashboardClient() {
         tx: metric.network.txBytes
       })),
     [history, range]
+  );
+  const sortedProcesses = useMemo(
+    () =>
+      [...(latest?.topProcesses ?? [])]
+        .sort((left, right) => right[processSort] - left[processSort])
+        .slice(0, 8),
+    [latest?.topProcesses, processSort]
   );
 
   const stale = latest ? Date.now() - new Date(latest.timestamp).getTime() > THRESHOLDS.staleSeconds * 1000 : true;
@@ -325,19 +334,36 @@ export function DashboardClient() {
               <StatusRow icon={<ArrowUpFromLine size={18} />} label="TX totale" value={latest ? formatBytes(latest.network.txBytes) : "--"} />
             </div>
 
-            <h3 className="mb-3 mt-7 text-sm font-semibold uppercase text-emerald-50/50">Processi principali</h3>
+            <div className="mb-3 mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-sm font-semibold uppercase text-emerald-50/50">Processi principali</h3>
+              <div className="flex w-fit rounded-md border border-white/10 bg-slate-950/55 p-1" aria-label="Ordina processi">
+                {(["cpu", "memory"] as const).map((sortKey) => (
+                  <button
+                    key={sortKey}
+                    className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+                      processSort === sortKey ? "bg-emerald-300 text-slate-950" : "text-emerald-50/70 hover:bg-white/10"
+                    }`}
+                    type="button"
+                    onClick={() => setProcessSort(sortKey)}
+                    title={sortKey === "cpu" ? "Ordina per CPU" : "Ordina per RAM"}
+                  >
+                    {sortKey === "cpu" ? "CPU" : "RAM"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="overflow-hidden rounded-md border border-white/10">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-950/55 text-emerald-50/60">
                   <tr>
                     <th className="px-3 py-2 font-medium">PID</th>
                     <th className="px-3 py-2 font-medium">Comando</th>
-                    <th className="px-3 py-2 text-right font-medium">CPU</th>
-                    <th className="px-3 py-2 text-right font-medium">RAM</th>
+                    <th className={`px-3 py-2 text-right font-medium ${processSort === "cpu" ? "text-emerald-200" : ""}`}>CPU</th>
+                    <th className={`px-3 py-2 text-right font-medium ${processSort === "memory" ? "text-emerald-200" : ""}`}>RAM</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(latest?.topProcesses ?? []).slice(0, 8).map((process) => (
+                  {sortedProcesses.map((process) => (
                     <tr key={`${process.pid}-${process.command}`} className="border-t border-white/10 text-emerald-50/80">
                       <td className="px-3 py-2">{process.pid}</td>
                       <td className="max-w-36 truncate px-3 py-2">{process.command}</td>
