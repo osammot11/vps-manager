@@ -1,6 +1,6 @@
 monitor.example.com {
     encode gzip zstd
-    reverse_proxy 127.0.0.1:3000
+    reverse_proxy 127.0.0.1:3100
 
     header {
         X-Frame-Options "DENY"

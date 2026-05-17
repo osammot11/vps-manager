@@ -25,6 +25,15 @@ type MetricPayload = {
 
 const execFileAsync = promisify(execFile);
 
+function parseNumber(value: string | undefined, fallback = 0) {
+  if (!value) {
+    return fallback;
+  }
+
+  const parsed = Number(value.replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export type CpuSample = {
   idle: number;
   total: number;
@@ -42,7 +51,7 @@ export function parseProcStat(content: string): CpuSample {
     .trim()
     .split(/\s+/)
     .slice(1)
-    .map(Number);
+    .map((value) => parseNumber(value));
   const [user = 0, nice = 0, system = 0, idle = 0, iowait = 0, irq = 0, softirq = 0, steal = 0] = values;
   const idleAll = idle + iowait;
   const total = user + nice + system + idle + iowait + irq + softirq + steal;
@@ -99,7 +108,7 @@ export function parseNetDev(content: string) {
       continue;
     }
 
-    const values = statsPart.trim().split(/\s+/).map(Number);
+    const values = statsPart.trim().split(/\s+/).map((value) => parseNumber(value));
     rxBytes += values[0] ?? 0;
     txBytes += values[8] ?? 0;
   }
@@ -116,8 +125,8 @@ export function parseDfOutput(output: string) {
 
   const columns = dataLine.trim().split(/\s+/);
   return {
-    total: Number(columns[1] ?? 0),
-    used: Number(columns[2] ?? 0)
+    total: parseNumber(columns[0] && columns.length === 2 ? columns[0] : columns[1]),
+    used: parseNumber(columns[0] && columns.length === 2 ? columns[1] : columns[2])
   };
 }
 
@@ -132,10 +141,16 @@ export function parseTopProcesses(output: string): TopProcess[] {
     .map(([pid, command, cpu, memory]) => ({
       pid: Number(pid),
       command,
-      cpu: Number(cpu),
-      memory: Number(memory)
+      cpu: parseNumber(cpu),
+      memory: parseNumber(memory)
     }))
-    .filter((process) => Number.isFinite(process.pid) && process.command);
+    .filter(
+      (process) =>
+        Number.isFinite(process.pid) &&
+        process.command &&
+        Number.isFinite(process.cpu) &&
+        Number.isFinite(process.memory)
+    );
 }
 
 export async function readCpuUsage(sampleDelayMs = 500) {
@@ -152,11 +167,16 @@ export async function collectMetric(): Promise<MetricPayload> {
     readFile("/proc/net/dev", "utf8").then(parseNetDev),
     readFile("/proc/uptime", "utf8"),
     readFile("/proc/loadavg", "utf8"),
-    execFileAsync("df", ["-B1", "/"]),
-    execFileAsync("ps", ["-eo", "pid,comm,%cpu,%mem", "--sort=-%cpu"])
+    execFileAsync("df", ["-B1", "--output=size,used", "/"], { env: { ...process.env, LC_ALL: "C" } }),
+    execFileAsync("ps", ["-eo", "pid,comm,%cpu,%mem", "--sort=-%cpu"], { env: { ...process.env, LC_ALL: "C" } })
   ]);
 
-  const load = loadavgContent.trim().split(/\s+/).slice(0, 3).map(Number) as [number, number, number];
+  const loadValues = loadavgContent
+    .trim()
+    .split(/\s+/)
+    .slice(0, 3)
+    .map((value) => parseNumber(value));
+  const load: [number, number, number] = [loadValues[0] ?? 0, loadValues[1] ?? 0, loadValues[2] ?? 0];
   const metric: MetricPayload = {
     timestamp: new Date().toISOString(),
     hostname: hostname(),

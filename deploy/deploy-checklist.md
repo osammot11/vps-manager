@@ -38,7 +38,7 @@ Set:
 - `SESSION_SECRET`
 - `COLLECTOR_TOKEN`
 - `DATABASE_URL="file:/opt/vps-manager/prisma/prod.db"`
-- `APP_URL="http://127.0.0.1:3000"`
+- `APP_URL="http://127.0.0.1:3100"`
 
 ## 3. Install and build
 
@@ -102,12 +102,12 @@ sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Do not expose port `3000` publicly. It should stay reachable only from `127.0.0.1`.
+Do not expose port `3100` publicly. It should stay reachable only from `127.0.0.1`.
 
 ## 7. Smoke tests
 
 ```bash
-curl -I http://127.0.0.1:3000/login
+curl -I http://127.0.0.1:3100/login
 curl -I https://monitor.example.com/login
 journalctl -u vps-manager-web -f
 journalctl -u vps-manager-collector -f
